@@ -3,11 +3,14 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import connectMongoDB from "@/lib/mongodb";
 import Medicine from "@/models/Medicine";
 import Users from "@/models/Users";
+import { requireAuth } from "@/lib/auth";
+import { handleApiError, sendError } from "@/lib/api-response";
+import { str, bool, num } from "@/lib/validation";
 
-connectMongoDB();
-
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
+    await connectMongoDB();
+
     switch (req.method) {
       case "GET":
         await handleGetRequest(req, res);
@@ -26,97 +29,79 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break;
 
       default:
-        res.status(400).json({ error: "Method not allowed", success: false });
+        sendError(res, 405, "Method not allowed");
         break;
     }
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error, success: false });
+    handleApiError(res, error);
   }
 }
 
 async function handleGetRequest(req: NextApiRequest, res: NextApiResponse) {
-  try {
-    if (req.query._id) {
-
-      const id = Array.isArray(req.query._id) ? req.query._id[0] : req.query._id;
-      const oneMedicine = await Medicine.findById(id as string);
-      if (oneMedicine == null) {
-        res.status(404).json({ error: "Medicine not found", success: false });
-        return;
-      }
-      res.status(200).json({ oneMedicine, success: true });
-
-    } else if (req.query.status) {
-
-      const tabletQuantities = {}
-      const rawMedicines = await Users.find({ isActive: true });
-      rawMedicines.forEach((user) => {
-        user.medicines.forEach((medicine) => {
-          const { medicineName, quantity } = medicine
-          tabletQuantities[medicineName] = (tabletQuantities[medicineName] || 0) + parseInt(quantity, 10)
-        })
-      })
-
-      const formattedQuantities = Object.keys(tabletQuantities).map((medicineName, index) => ({
-        id: index + 1,
-        medicineName,
-        quantity: tabletQuantities[medicineName],
-        isStar: false,
-      }))
-      res.status(200).json({ Medicines: formattedQuantities, success: true });
-
-    } else {
-
-      const allMedicines = await Medicine.find();
-      res.status(200).json({ Medicines: allMedicines, success: true });
+  if (req.query._id) {
+    const id = Array.isArray(req.query._id) ? req.query._id[0] : req.query._id;
+    const oneMedicine = await Medicine.findById(id as string);
+    if (oneMedicine == null) {
+      sendError(res, 404, "Medicine not found");
+      return;
     }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error, success: false });
+    res.status(200).json({ oneMedicine, success: true });
+  } else if (req.query.status) {
+    const tabletQuantities: Record<string, number> = {};
+    const rawMedicines = await Users.find({ isActive: true });
+    rawMedicines.forEach((user) => {
+      user.medicines.forEach((medicine: { medicineName: string; quantity: string }) => {
+        const { medicineName, quantity } = medicine;
+        tabletQuantities[medicineName] = (tabletQuantities[medicineName] || 0) + parseInt(quantity, 10);
+      });
+    });
+
+    const formattedQuantities = Object.keys(tabletQuantities).map((medicineName, index) => ({
+      id: index + 1,
+      medicineName,
+      quantity: tabletQuantities[medicineName],
+      isStar: false,
+    }));
+    res.status(200).json({ Medicines: formattedQuantities, success: true });
+  } else {
+    const allMedicines = await Medicine.find();
+    res.status(200).json({ Medicines: allMedicines, success: true });
   }
 }
 
 async function handlePostRequest(req: NextApiRequest, res: NextApiResponse) {
-  try {
-    const createdMedicine = await Medicine.create({
-      "medicineName": (req.body.medicineName).toUpperCase(),
-      "isStar": req.body.isStar,
-      "inStock": req.body.inStock,
-      "notes": req.body.notes
-    });
-    res.status(201).json({ createdMedicine, success: true });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error, success: false });
-  }
+  const createdMedicine = await Medicine.create({
+    medicineName: str(req.body.medicineName, "medicineName", { uppercase: true }),
+    isStar: bool(req.body.isStar, "isStar", false),
+    inStock: num(req.body.inStock, "inStock", { required: false }),
+    notes: str(req.body.notes, "notes", { required: false }),
+  });
+  res.status(201).json({ createdMedicine, success: true });
 }
 
 async function handlePutRequest(req: NextApiRequest, res: NextApiResponse) {
-  try {
-    const updatedMedicine = await Medicine.findByIdAndUpdate(req.body._id, req.body);
-    res.status(200).json({ updatedMedicine, success: true });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error, success: false });
-  }
+  const id = str(req.body._id, "_id");
+  const updatedMedicine = await Medicine.findByIdAndUpdate(id, {
+    medicineName: str(req.body.medicineName, "medicineName", { uppercase: true }),
+    isStar: bool(req.body.isStar, "isStar", false),
+    inStock: num(req.body.inStock, "inStock", { required: false }),
+    notes: str(req.body.notes, "notes", { required: false }),
+  });
+  res.status(200).json({ updatedMedicine, success: true });
 }
 
 async function handleDeleteRequest(req: NextApiRequest, res: NextApiResponse) {
-  try {
-    if (req.query._id) {
-      const id = Array.isArray(req.query._id) ? req.query._id[0] : req.query._id;
-      const deletedMedicine = await Medicine.findOneAndDelete({ _id: id as string });
-      if (deletedMedicine == null) {
-        res.status(404).json({ error: "Medicine not found", success: false });
-        return;
-      }
-      res.status(200).json({ deletedMedicine, success: true });
-    } else {
-      res.status(400).json({ error: "Please provide _id for deletion", success: false });
+  if (req.query._id) {
+    const id = Array.isArray(req.query._id) ? req.query._id[0] : req.query._id;
+    const deletedMedicine = await Medicine.findOneAndDelete({ _id: id as string });
+    if (deletedMedicine == null) {
+      sendError(res, 404, "Medicine not found");
+      return;
     }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error, success: false });
+    res.status(200).json({ deletedMedicine, success: true });
+  } else {
+    sendError(res, 400, "Please provide _id for deletion");
   }
 }
+
+export default requireAuth(handler);

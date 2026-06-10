@@ -1,28 +1,25 @@
-"use client";
 import React, { useState, useEffect } from "react";
 import dayjs from "dayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { Box, Typography, Button, Modal, Checkbox } from "@mui/material";
 import { useSnackbar } from "notistack";
+import { useAuth } from "src/hooks/use-auth";
+import { GENERIC_ERROR } from "src/lib/messages";
 
 export default function BookingCalendar() {
   const { enqueueSnackbar } = useSnackbar();
+  const { isAuthenticated: isAdmin } = useAuth();
   const [currentMonth, setCurrentMonth] = useState(dayjs());
   const [bookings, setBookings] = useState({});
   const [loading, setLoading] = useState(false);
   const [loadingBTN, setLoadingBTN] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(null);
   const [morning, setMorning] = useState(false);
   const [evening, setEvening] = useState(false);
 
   useEffect(() => {
-    if (localStorage.getItem("authenticated") === "true") {
-      setIsAdmin(true);
-    }
-
     async function fetchBookings() {
       try {
         setLoading(true);
@@ -85,7 +82,7 @@ export default function BookingCalendar() {
       }
     } catch (error) {
       console.error("Error saving booking:", error);
-      enqueueSnackbar("Server error. Contact Hardik.", { variant: "error" });
+      enqueueSnackbar(GENERIC_ERROR, { variant: "error" });
     } finally {
       setModalOpen(false);
       setLoadingBTN(false);
@@ -112,7 +109,7 @@ export default function BookingCalendar() {
       }
     } catch (error) {
       console.error("Error deleting booking:", error);
-      enqueueSnackbar("Server error. Contact Hardik.", { variant: "error" });
+      enqueueSnackbar(GENERIC_ERROR, { variant: "error" });
     } finally {
       setModalOpen(false);
       setLoadingBTN(false);

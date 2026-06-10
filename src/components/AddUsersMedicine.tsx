@@ -11,6 +11,7 @@ import Button from '@mui/material/Button'
 import Box from '@mui/material/Box'
 import DeleteIcon from '@mui/icons-material/Delete'
 import AddIcon from '@mui/icons-material/Add'
+import { apiGet } from '@/lib/api-client'
 
 interface Medicine {
   id: number
@@ -97,18 +98,13 @@ export default function MedicineList({
 
   const GetMedicine = async () => {
     try {
-      const response = await fetch('/api/medicine')
-
-      const responseData = await response.json()
-      if (responseData.success) {
-        const dataWithIds = responseData.Medicines.map((row, index) => ({
-          ...row,
-          id: index + 1,
-        }))
-        setMedicine(dataWithIds)
-      }
+      const responseData = await apiGet('/api/medicine')
+      const dataWithIds = responseData.Medicines.map((row, index) => ({
+        ...row,
+        id: index + 1,
+      }))
+      setMedicine(dataWithIds)
     } catch (error) {
-      alert(error)
       console.error('Error fetching data:', error)
     }
   }

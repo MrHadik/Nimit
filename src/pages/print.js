@@ -6,6 +6,7 @@ import TextField from '@mui/material/TextField'
 import Autocomplete from '@mui/material/Autocomplete'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
+import { apiGet } from '@/lib/api-client'
 
 function Print() {
   const [oldejHomeList, setOldejHomeList] = useState([])
@@ -27,14 +28,9 @@ function Print() {
   const getList = async () => {
     try {
       setLoading(true)
-      let response = await fetch('/api/oldejHome')
-      let responseData = await response.json()
-
-      if (responseData.success) {
-        setOldejHomeList(responseData.allOldejHome)
-      }
+      const responseData = await apiGet('/api/oldejHome')
+      setOldejHomeList(responseData.allOldejHome)
     } catch (error) {
-      alert(error)
       console.error('Error fetching data:', error)
     } finally {
       setLoading(false)

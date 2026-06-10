@@ -16,6 +16,8 @@ import { useTheme } from '@mui/material/styles'
 import { useSnackbar } from 'notistack'
 import LoadingButton from '@mui/lab/LoadingButton'
 import SaveIcon from '@mui/icons-material/Save'
+import { apiGet, apiSend } from '@/lib/api-client'
+import { GENERIC_ERROR, RECORD_SAVED } from '@/lib/messages'
 
 interface Medicine {
   id: number
@@ -78,45 +80,26 @@ export default function AddUsers({ open, setOpen, menu }: Props) {
     event.preventDefault()
     setLoading(true)
     try {
-      delete formValues.createdAt
-      delete formValues.updatedAt
-      const bodyContent = JSON.stringify(formValues)
+      await apiSend('/api/oldej', formValues._id === '' ? 'POST' : 'PUT', formValues)
 
-      const headersList = {
-        Accept: '*/*',
-        'Content-Type': 'application/json',
-      }
-
-      const response = await fetch('/api/oldej', {
-        method: formValues._id === '' ? 'POST' : 'PUT',
-        body: bodyContent,
-        headers: headersList,
+      enqueueSnackbar(RECORD_SAVED, { variant: 'success' })
+      setFormValues({
+        name: '',
+        oldejHome: '',
+        isActive: true,
+        medicines: [],
+        notes: '',
+        _id: '',
+        grNumber: 0,
+        createdAt: '',
+        updatedAt: '',
       })
-
-      const responseData = await response.json()
-      if (responseData.success) {
-        enqueueSnackbar('Record Added or Updated successfully ', { variant: 'success' })
-        setFormValues({
-          name: '',
-          oldejHome: '',
-          isActive: true,
-          medicines: [],
-          notes: '',
-          _id: '',
-          grNumber: 0,
-          createdAt: '',
-          updatedAt: '',
-        })
-        setLoading(false)
-        setOpen(false)
-      } else {
-        setLoading(false)
-        enqueueSnackbar('Soothing Wrong, Check Console or Connect to Hardik ', { variant: 'error' })
-      }
+      setOpen(false)
     } catch (error) {
-      setLoading(false)
-      enqueueSnackbar('Soothing Wrong, Check Console or Connect to Hardik ', { variant: 'error' })
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
       console.error(error)
+    } finally {
+      setLoading(false)
     }
   }
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,17 +114,11 @@ export default function AddUsers({ open, setOpen, menu }: Props) {
 
   const getOldejHomeList = async () => {
     try {
-      const rawoldejHomeResponse = await fetch('/api/oldejHome')
-
-      const oldejHomeResponse = await rawoldejHomeResponse.json()
-      if (oldejHomeResponse.success) {
-        setOldejHomeList(oldejHomeResponse.allOldejHome)
-      } else {
-        enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-      }
+      const oldejHomeResponse = await apiGet('/api/oldejHome')
+      setOldejHomeList(oldejHomeResponse.allOldejHome)
     } catch (error) {
       console.error(error)
-      enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
     }
   }
 

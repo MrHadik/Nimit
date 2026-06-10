@@ -9,6 +9,8 @@ import React, { useEffect, useState } from 'react'
 import AddOldejHome from '@/components/AddOldejHome'
 import Paper from '@mui/material/Paper'
 import { useSnackbar } from 'notistack'
+import { apiGet, apiSend } from '@/lib/api-client'
+import { GENERIC_ERROR, RECORD_DELETED } from '@/lib/messages'
 
 const Page = () => {
   const { enqueueSnackbar } = useSnackbar()
@@ -24,24 +26,18 @@ const Page = () => {
   const GetData = async () => {
     setLoading(true)
     try {
-      let response = await fetch('/api/oldejHome')
+      const responseData = await apiGet('/api/oldejHome')
+      const dataWithIds = responseData.allOldejHome.map((row, index) => ({
+        ...row,
+        id: index + 1,
+      }))
 
-      let responseData = await response.json()
-      if (responseData.success) {
-        const dataWithIds = responseData.allOldejHome.map((row, index) => ({
-          ...row,
-          // isStar: row.isStar ? <Chip label="success" color="success" /> : <Chip label="primary" color="primary" />,
-          id: index + 1,
-        }))
-
-        setData(dataWithIds)
-        setLoading(false)
-      } else {
-        enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-      }
+      setData(dataWithIds)
     } catch (error) {
       console.error('Error fetching data:', error)
-      enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -95,23 +91,17 @@ const Page = () => {
     setOpen(true)
   }
   const handleDeleteClick = async (row) => {
-    try {
-      if (confirm('are you sure to delete ' + row.OldejHome + ' ?')) {
-        let response = await fetch('/api/oldejHome?_id=' + row._id, {
-          method: 'DELETE',
-        })
+    if (!confirm('Are you sure you want to delete ' + row.OldejHome + '?')) {
+      return
+    }
 
-        const data = await response.json()
-        if (data.success) {
-          enqueueSnackbar('Record Deleted successfully', { variant: 'info' })
-          GetData()
-        } else {
-          enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-        }
-      }
+    try {
+      await apiSend('/api/oldejHome?_id=' + row._id, 'DELETE')
+      enqueueSnackbar(RECORD_DELETED, { variant: 'info' })
+      GetData()
     } catch (error) {
-      console.error('Error fetching data:', error)
-      enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
+      console.error('Error deleting record:', error)
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
     }
   }
 
