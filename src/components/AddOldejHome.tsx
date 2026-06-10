@@ -11,6 +11,8 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import LoadingButton from '@mui/lab/LoadingButton';
 import SaveIcon from '@mui/icons-material/Save';
+import { apiSend } from '@/lib/api-client'
+import { GENERIC_ERROR, RECORD_SAVED } from '@/lib/messages'
 
 interface Props {
   open: boolean
@@ -43,37 +45,19 @@ export default function AddMedicine({ open, setOpen, menu }: Props) {
     event.preventDefault()
     setLoading(true)
     try {
-      const bodyContent = JSON.stringify(formValues)
-      const headersList = {
-        Accept: '*/*',
-        'User-Agent': 'Thunder Client (https://www.thunderclient.com)',
-        'Content-Type': 'application/json',
-      }
-
-      const response = await fetch('/api/oldejHome', {
-        method: formValues._id === '' ? 'POST' : 'PUT',
-        body: bodyContent,
-        headers: headersList,
-      })
-
-      const responseData = await response.json()
-      if (responseData.success) {
-        enqueueSnackbar('Record Added or Updated successfully', { variant: 'success' })
-        setFormValues({ OldejHome: '', notes: '', _id: '' })
-        setLoading(false)
-        setOpen(false)
-      } else if (responseData.error.code === 11000) {
-        enqueueSnackbar('Record Already Exist ', { variant: 'warning' })
-        setLoading(false)
-      } else {
-        console.error(responseData)
-        setLoading(false)
-        enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-      }
+      await apiSend('/api/oldejHome', formValues._id === '' ? 'POST' : 'PUT', formValues)
+      enqueueSnackbar(RECORD_SAVED, { variant: 'success' })
+      setFormValues({ OldejHome: '', notes: '', _id: '' })
+      setOpen(false)
     } catch (error) {
+      if (error?.data?.code === 11000) {
+        enqueueSnackbar('Record already exists', { variant: 'warning' })
+      } else {
+        console.error('Error saving record:', error)
+        enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
+      }
+    } finally {
       setLoading(false)
-      console.error('Error fetching data:', error)
-      enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
     }
   }
 

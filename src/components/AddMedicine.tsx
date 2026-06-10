@@ -15,6 +15,8 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import LoadingButton from '@mui/lab/LoadingButton';
 import SaveIcon from '@mui/icons-material/Save';
+import { apiSend } from '@/lib/api-client'
+import { GENERIC_ERROR, RECORD_SAVED } from '@/lib/messages'
 
 interface Props {
   open: boolean
@@ -52,38 +54,20 @@ export default function AddMedicine({ open, setOpen, menu }: Props) {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setLoading(true)
-    const bodyContent = JSON.stringify(formValues)
     try {
-      const headersList = {
-        Accept: '*/*',
-        'User-Agent': 'Thunder Client (https://www.thunderclient.com)',
-        'Content-Type': 'application/json',
-      }
-
-      const response = await fetch('/api/medicine', {
-        method: formValues._id === '' ? 'POST' : 'PUT',
-        body: bodyContent,
-        headers: headersList,
-      })
-
-      const responseData = await response.json()
-      if (responseData.success) {
-        enqueueSnackbar('Record Added or Updated successfully', { variant: 'success' })
-        setFormValues({ medicineName: '', isStar: false, inStock: 0, notes: '', _id: '' })
-        setLoading(false)
-        setOpen(false)
-      } else if (responseData.error.code === 11000) {
-        enqueueSnackbar('Record Already Exist ', { variant: 'warning' })
-        setLoading(false)
-      } else {
-        console.error('Error fetching data:', responseData)
-        enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-        setLoading(false)
-      }
+      await apiSend('/api/medicine', formValues._id === '' ? 'POST' : 'PUT', formValues)
+      enqueueSnackbar(RECORD_SAVED, { variant: 'success' })
+      setFormValues({ medicineName: '', isStar: false, inStock: 0, notes: '', _id: '' })
+      setOpen(false)
     } catch (error) {
+      if (error?.data?.code === 11000) {
+        enqueueSnackbar('Record already exists', { variant: 'warning' })
+      } else {
+        console.error('Error saving medicine:', error)
+        enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
+      }
+    } finally {
       setLoading(false)
-      console.error('Error fetching data:', error)
-      enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
     }
   }
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {

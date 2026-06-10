@@ -12,6 +12,8 @@ import Chip from '@mui/material/Chip'
 import CloseIcon from '@mui/icons-material/Close'
 import Paper from '@mui/material/Paper'
 import { useSnackbar } from 'notistack'
+import { apiGet, apiSend } from '@/lib/api-client'
+import { GENERIC_ERROR, RECORD_DELETED } from '@/lib/messages'
 import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import FormControlLabel from '@mui/material/FormControlLabel'
@@ -42,7 +44,7 @@ const Page = () => {
     setLoading(true)
 
     try {
-      let response = await fetch(
+      const responseData = await apiGet(
         active === 'active'
           ? '/api/oldej?active=true'
           : active === 'inactive'
@@ -50,23 +52,16 @@ const Page = () => {
             : '/api/oldej',
       )
 
-      let responseData = await response.json()
-      if (responseData.success) {
-        const dataWithIds = responseData.allUser.map((row, index) => ({
-          ...row,
-          id: index + 1,
-        }))
+      const dataWithIds = responseData.allUser.map((row, index) => ({
+        ...row,
+        id: index + 1,
+      }))
 
-        setData(dataWithIds)
-        setLoading(false)
-      } else {
-        console.error(responseData)
-        enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-        setLoading(false)
-      }
+      setData(dataWithIds)
     } catch (error) {
       console.error('Error fetching data:', error)
-      enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
+    } finally {
       setLoading(false)
     }
   }
@@ -137,30 +132,23 @@ const Page = () => {
   }
 
   const handleDeleteClick = async (row) => {
-    try {
-      if (
-        confirm(
-          'Ruko Sabar karo.\nAre you sure to delete ' +
-            row.name +
-            ' ?\nafter Deleting this Elder will Permanent Delete in Database.',
-        )
-      ) {
-        let response = await fetch('/api/oldej?_id=' + row._id, {
-          method: 'DELETE',
-        })
+    if (
+      !confirm(
+        'Are you sure you want to delete ' +
+          row.name +
+          '?\nThis will permanently remove the elder from the database.',
+      )
+    ) {
+      return
+    }
 
-        let responseData = await response.json()
-        if (responseData.success) {
-          enqueueSnackbar('Record Deleted Successfully', { variant: 'info' })
-          GetData()
-        } else {
-          console.error('Error fetching data:', responseData)
-          enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'warning' })
-        }
-      }
+    try {
+      await apiSend('/api/oldej?_id=' + row._id, 'DELETE')
+      enqueueSnackbar(RECORD_DELETED, { variant: 'info' })
+      GetData()
     } catch (error) {
-      enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-      console.error('Error fetching data:', error)
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
+      console.error('Error deleting record:', error)
     }
   }
 

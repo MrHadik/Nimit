@@ -12,6 +12,8 @@ import StarBorderIcon from '@mui/icons-material/StarBorder'
 import StarIcon from '@mui/icons-material/Star'
 import Paper from '@mui/material/Paper'
 import { useSnackbar } from 'notistack'
+import { apiGet, apiSend } from '@/lib/api-client'
+import { GENERIC_ERROR, RECORD_DELETED } from '@/lib/messages'
 
 const Page = () => {
   const { enqueueSnackbar } = useSnackbar()
@@ -25,36 +27,19 @@ const Page = () => {
 
   const GetData = async () => {
     setLoading(true)
-    let headersList = {
-      Accept: '*/*',
-    }
-
     try {
-      let response = await fetch('/api/medicine', {
-        method: 'GET',
-        headers: headersList,
-      })
+      const responseData = await apiGet('/api/medicine')
+      const dataWithIds = responseData.Medicines.map((row, index) => ({
+        ...row,
+        id: index + 1,
+      }))
 
-      if (!response.ok) {
-        throw new Error('Failed to fetch data')
-      }
-
-      let responseData = await response.json()
-      if (responseData.success) {
-        const dataWithIds = responseData.Medicines.map((row, index) => ({
-          ...row,
-          id: index + 1,
-        }))
-
-        setData(dataWithIds)
-        setLoading(false)
-      } else {
-        console.error(responseData)
-        enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-      }
+      setData(dataWithIds)
     } catch (error) {
-      enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
       console.error('Error fetching data:', error)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -123,29 +108,22 @@ const Page = () => {
   }
   const handleDeleteClick = async (row) => {
     if (
-      confirm(
-        'Ruko Sabar karo.\nAre you sure to delete ' +
+      !confirm(
+        'Are you sure you want to delete ' +
           row.medicineName +
-          ' ?\nafter Deleting this medicine will Not Show in Overview (Total Medicines)',
+          '?\nAfter deleting, this medicine will no longer appear in the Total Medicines overview.',
       )
     ) {
-      let headersList = {
-        Accept: '*/*',
-      }
+      return
+    }
 
-      let response = await fetch('3/api/medicine?_id=' + row._id, {
-        method: 'DELETE',
-        headers: headersList,
-      })
-
-      let data = await response.json()
-      if (data.success) {
-        enqueueSnackbar('Record Deleted Successfully', { variant: 'info' })
-        GetData()
-      } else {
-        console.error(data)
-        enqueueSnackbar('Soothing Wrong, Check Console or Contact to Hardik', { variant: 'error' })
-      }
+    try {
+      await apiSend('/api/medicine?_id=' + row._id, 'DELETE')
+      enqueueSnackbar(RECORD_DELETED, { variant: 'info' })
+      GetData()
+    } catch (error) {
+      console.error('Error deleting record:', error)
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
     }
   }
 

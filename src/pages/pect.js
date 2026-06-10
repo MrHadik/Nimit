@@ -9,6 +9,8 @@ import { useSnackbar } from 'notistack';
 import TrashIcon from '@heroicons/react/24/solid/TrashIcon';
 import { Layout as DashboardLayout } from 'src/layouts/dashboard/layout';
 import { DataGrid, GridToolbar } from '@mui/x-data-grid';
+import { apiGet, apiSend } from '@/lib/api-client';
+import { GENERIC_ERROR, RECORD_DELETED } from '@/lib/messages';
 
 function Pect() {
   const [filteredRecordList, setFilteredRecordList] = useState([]);
@@ -25,15 +27,11 @@ function Pect() {
   const getList = async () => {
     try {
       setLoading(true);
-      const response = await fetch('/api/pect');
-      const responseData = await response.json();
-
-      if (responseData.success) {
-        setBalance(responseData.balance);
-        setFilteredRecordList(responseData.records); // Set initial filtered records to all records
-      }
+      const responseData = await apiGet('/api/pect');
+      setBalance(responseData.balance);
+      setFilteredRecordList(responseData.records); // Set initial filtered records to all records
     } catch (error) {
-      enqueueSnackbar('Error fetching records', { variant: 'error' });
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' });
       console.error('Error fetching data:', error);
     } finally {
       setLoading(false);
@@ -50,61 +48,46 @@ function Pect() {
   };
 
   const handleAddRecord = async () => {
-    if (record.amount !== 0) {
-      setLoading(true);
-      setRecord(record.lastBalance = balance);
-      const bodyContent = JSON.stringify(record);
-      const headersList = {
-        Accept: '*/*',
-        'Content-Type': 'application/json',
-      };
+    if (record.amount === 0) {
+      enqueueSnackbar('Enter Date and Amount', { variant: 'error' });
+      return;
+    }
+
+    setLoading(true);
+    const payload = { ...record, lastBalance: balance };
+
+    try {
+      await apiSend('/api/pect', 'POST', payload);
 
       try {
-        const response = await fetch('/api/pect', {
-          method: 'POST',
-          body: bodyContent,
-          headers: headersList,
+        const calendarRes = await fetch(`https://hook.eu2.make.com/pv28ymbt6ph9l5kw7z45ugdk3qxrbd3m?title=${encodeURIComponent(record.message)}&startDate=${encodeURIComponent(record.date.toLocaleDateString("en-US"))}&endDate=${encodeURIComponent(record.date.toLocaleDateString("en-US"))}`, {
+          method: 'GET',
         });
-
-        const responseData = await response.json();
-        if (responseData.success) {
-          const response = await fetch(`https://hook.eu2.make.com/pv28ymbt6ph9l5kw7z45ugdk3qxrbd3m?title=${encodeURIComponent(record.message)}&startDate=${encodeURIComponent(record.date.toLocaleDateString("en-US"))}&endDate=${encodeURIComponent(record.date.toLocaleDateString("en-US"))}`, {
-            method: 'GET',
-        });
-          if(!response.ok) {
-            enqueueSnackbar('Error in Google Calendar', { variant: 'warning' });
-          }
-          enqueueSnackbar('Record added successfully', { variant: 'success' });
-          setRecord({ date: new Date(), message: '', amount: 0, lastBalance: 0 });
-          getList();
-        } else {
-          enqueueSnackbar('Failed to add record', { variant: 'error' });
+        if (!calendarRes.ok) {
+          enqueueSnackbar('Error in Google Calendar', { variant: 'warning' });
         }
-      } catch (error) {
-        enqueueSnackbar('Error adding record', { variant: 'error' });
-        console.error('Error adding record:', error);
-      } finally {
-        setLoading(false);
+      } catch (calendarError) {
+        console.error('Google Calendar sync failed:', calendarError);
       }
-    } else {
-      enqueueSnackbar('Enter Date and Amount', { variant: 'error' });
+
+      enqueueSnackbar('Record added successfully', { variant: 'success' });
+      setRecord({ date: new Date(), message: '', amount: 0, lastBalance: 0 });
+      getList();
+    } catch (error) {
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' });
+      console.error('Error adding record:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleDeleteRecord = async (id) => {
     try {
-      const response = await fetch(`/api/pect?_id=${id}`, {
-        method: 'DELETE',
-      });
-      const responseData = await response.json();
-      if (responseData.success) {
-        enqueueSnackbar('Record Deleted successfully', { variant: 'success' });
-        getList();
-      } else {
-        enqueueSnackbar('Failed to delete record', { variant: 'error' });
-      }
+      await apiSend(`/api/pect?_id=${id}`, 'DELETE');
+      enqueueSnackbar(RECORD_DELETED, { variant: 'success' });
+      getList();
     } catch (error) {
-      enqueueSnackbar('Error deleting record', { variant: 'error' });
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' });
       console.error('Error deleting record:', error);
     }
   };
@@ -120,19 +103,12 @@ function Pect() {
   const handleClearRecord = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`/api/pect?clear=true`, {
-        method: 'DELETE',
-      });
-      const responseData = await response.json();
-      if (responseData.success) {
-        enqueueSnackbar('Records cleared successfully', { variant: 'success' });
-        getList();
-        handleCloseDialog();
-      } else {
-        enqueueSnackbar('Failed to clear records', { variant: 'error' });
-      }
+      await apiSend(`/api/pect?clear=true`, 'DELETE');
+      enqueueSnackbar('Records cleared successfully', { variant: 'success' });
+      getList();
+      handleCloseDialog();
     } catch (error) {
-      enqueueSnackbar('Error clearing records', { variant: 'error' });
+      enqueueSnackbar(GENERIC_ERROR, { variant: 'error' });
       console.error('Error clearing records:', error);
     } finally {
       setLoading(false);

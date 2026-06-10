@@ -8,6 +8,8 @@ import Checkbox from '@mui/material/Checkbox'
 import StarBorderIcon from '@mui/icons-material/StarBorder'
 import StarIcon from '@mui/icons-material/Star'
 import { useSnackbar } from 'notistack'
+import { apiGet } from 'src/lib/api-client'
+import { GENERIC_ERROR } from 'src/lib/messages'
 
 const Page = () => {
   const { enqueueSnackbar } = useSnackbar()
@@ -19,16 +21,9 @@ const Page = () => {
       setLoading(true)
       try {
         const [response1, response2] = await Promise.all([
-          fetch('/api/medicine?status=true').then((res) => res.json()),
-          fetch('/api/medicine').then((res) => res.json()),
+          apiGet('/api/medicine?status=true'),
+          apiGet('/api/medicine'),
         ])
-
-        if (!response1.success || !response2.success) {
-          console.error('Error fetching data:', response1)
-          console.error('Error fetching data:', response2)
-          enqueueSnackbar('Something went wrong. Please check the console or contact Hardik.', { variant: 'error' })
-          return
-        }
 
         const isStarMap = {}
         const StockMap = {}
@@ -48,12 +43,12 @@ const Page = () => {
           }
           return medicine
         })
-        console.log(StockMap)
         setData(updatedMedicines)
-        setLoading(false)
       } catch (error) {
-        enqueueSnackbar('Something went wrong. Please check the console or contact Hardik.', { variant: 'error' })
+        enqueueSnackbar(GENERIC_ERROR, { variant: 'error' })
         console.error('Error fetching data:', error)
+      } finally {
+        setLoading(false)
       }
     }
 

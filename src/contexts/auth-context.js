@@ -69,92 +69,39 @@ export const AuthProvider = (props) => {
 
     initialized.current = true
 
-    let isAuthenticated = false
-
     try {
-      // isAuthenticated = window.sessionStorage.getItem('authenticated') === 'true'
-      isAuthenticated = localStorage.getItem("authenticated") === 'true'
+      const response = await fetch('/api/auth/me')
+      const data = await response.json()
+
+      if (response.ok && data.success) {
+        dispatch({ type: HANDLERS.INITIALIZE, payload: { ...data.user, name: data.user.email } })
+        return
+      }
     } catch (err) {
       console.error(err)
     }
 
-    if (isAuthenticated) {
-      const user = {
-        id: '5e86809283e28b96d2d38537',
-        avatar: '/assets/avatars/avatar-anika-visser.png',
-        name: 'Anika Visser',
-        email: 'anika.visser@devias.io',
-      }
-
-      dispatch({
-        type: HANDLERS.INITIALIZE,
-        payload: user,
-      })
-    } else {
-      dispatch({
-        type: HANDLERS.INITIALIZE,
-      })
-    }
+    dispatch({ type: HANDLERS.INITIALIZE })
   }
 
   useEffect(() => {
     initialize()
   }, [])
 
-  const skip = () => {
-    try {
-      localStorage.setItem("authenticated", "true");
-      // window.sessionStorage.setItem('authenticated', 'true')
-    } catch (err) {
-      console.error(err)
-    }
-
-    const user = {
-      id: '5e86809283e28b96d2d38537',
-      avatar: '/assets/avatars/avatar-anika-visser.png',
-      name: 'Anika Visser',
-      email: 'anika.visser@devias.io',
-    }
-
-    dispatch({
-      type: HANDLERS.SIGN_IN,
-      payload: user,
-    })
-  }
-
   const signIn = async (email, password) => {
-    // if (email !== 'demo@devias.io' || password !== 'Password123!') {
-    // eslint-disable-next-line no-undef
-    console.log(process.env.LOGIN_USER)
-    // eslint-disable-next-line no-undef
-    if (window.location.hostname == 'nimit-demo.vercel.app') {
-      if (email !== 'demo@gmail.com' || password !== 'Passwd123') {
-        throw new Error('Please check your email and password')
-      }
-    } else {
-      if (email !== 'nimit@007.com' || password !== 'Nimit@007') {
-        throw new Error('Please check your email and password')
-      }
-    }
-
-    try {
-      localStorage.setItem("authenticated", "true");
-      // window.sessionStorage.setItem('authenticated', 'true')
-    } catch (err) {
-      console.error(err)
-    }
-
-    const user = {
-      id: '5e86809283e28b96d2d38537',
-      avatar: '/assets/avatars/avatar-anika-visser.png',
-      name: 'Anika Visser',
-      email: 'anika.visser@devias.io',
-    }
-
-    dispatch({
-      type: HANDLERS.SIGN_IN,
-      payload: user,
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
     })
+
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Please check your email and password')
+    }
+
+    dispatch({ type: HANDLERS.SIGN_IN, payload: { ...data.user, name: data.user.email } })
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -162,18 +109,19 @@ export const AuthProvider = (props) => {
     throw new Error('Sign up is not implemented')
   }
 
-  const signOut = () => {
-    localStorage.clear()
-    dispatch({
-      type: HANDLERS.SIGN_OUT,
-    })
+  const signOut = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch (err) {
+      console.error(err)
+    }
+    dispatch({ type: HANDLERS.SIGN_OUT })
   }
 
   return (
     <AuthContext.Provider
       value={{
         ...state,
-        skip,
         signIn,
         signUp,
         signOut,
